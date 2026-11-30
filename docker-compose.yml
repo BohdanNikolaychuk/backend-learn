@@ -8,8 +8,18 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
     volumes:
       - ./out/pgdata:/var/lib/postgresql
+    restart: always
+    networks:
+      - backend
+
+  learn-postgres-port-forwarder:
+    image: alpine/socat:1.8.0.3
+    container_name: learn-postgres-port-forwarder
+    command: tcp-listen:5432,fork,reuseaddr tcp-connect:learn-postgres:5432
     ports:
-      - "${POSTGRES_PORT}:5432"
+      - "127.0.0.1:${POSTGRES_PORT}:5432"
+    depends_on:
+      - learn-postgres
     restart: always
     networks:
       - backend

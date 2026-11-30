@@ -1,59 +1,112 @@
 package main
 
 import (
+	"context"
 	"fmt"
-	"log"
-	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
 
-	"github.com/BohdanNikolaychuk/backend-learn/internal/core/config"
-	"github.com/BohdanNikolaychuk/backend-learn/internal/core/db"
-	authRep "github.com/BohdanNikolaychuk/backend-learn/internal/features/auth/repository"
-	authService "github.com/BohdanNikolaychuk/backend-learn/internal/features/auth/service"
-	authTransport "github.com/BohdanNikolaychuk/backend-learn/internal/features/auth/transport"
-	userRep "github.com/BohdanNikolaychuk/backend-learn/internal/features/user/repository"
-	userService "github.com/BohdanNikolaychuk/backend-learn/internal/features/user/service"
-	userTransport "github.com/BohdanNikolaychuk/backend-learn/internal/features/user/transport"
+	core_logger "github.com/BohdanNikolaychuk/backend-learn/internal/core/logger"
+	core_postgres_pool "github.com/BohdanNikolaychuk/backend-learn/internal/core/repository/postgres/pool"
+	core_http_middleware "github.com/BohdanNikolaychuk/backend-learn/internal/core/transport/http/middleware"
+	core_http_server "github.com/BohdanNikolaychuk/backend-learn/internal/core/transport/http/server"
+	users_postgres_repository "github.com/BohdanNikolaychuk/backend-learn/internal/features/users/repository/postgres"
+	users_service "github.com/BohdanNikolaychuk/backend-learn/internal/features/users/service"
+	users_transport_http "github.com/BohdanNikolaychuk/backend-learn/internal/features/users/transport/http"
+	"go.uber.org/zap"
 )
 
 func main() {
-	conf, err := config.LoadConfig()
+	// conf, err := config.LoadConfig()
+	// if err != nil {
+	// 	log.Fatal(err)
+	// }
+
+	// fmt.Println("conf connecting ")
+
+	// fmt.Println("db connecting ")
+	// pool, err := db.Connect(conf)
+	// if err != nil {
+	// 	log.Fatal(err)
+	// }
+	// fmt.Println("db connected")
+
+	// userRep := userRep.NewUserRepository(pool)
+	// userService := userService.NewUserService(userRep)
+	// userTransport := userTransport.NewUserTransport(userService)
+	// authRep := authRep.NewAuthRepository(pool)
+	// authService := authService.NewAuthService(userRep, authRep, conf.JWTSecret)
+	// authTransport := authTransport.NewAuthTransport(authService)
+
+	// fmt.Printf("server started on port: %s\n", conf.ServerPort)
+
+	// http.HandleFunc("POST /user", userTransport.Create)
+
+	// http.HandleFunc("GET /user/{id}", userTransport.GetByID)
+
+	// http.HandleFunc("DELETE /user/{id}", userTransport.DeleteByID)
+
+	// http.HandleFunc("PATCH /user/{id}", userTransport.Update)
+
+	// http.HandleFunc("PATCH /user/{id}/password", userTransport.ChangePassword)
+
+	// // auth
+	// http.HandleFunc("POST /auth/login", authTransport.Login)
+	// http.HandleFunc("POST /auth/refresh", authTransport.Refresh)
+	// http.HandleFunc("POST /auth/logout", authTransport.Logout)
+
+	// http.ListenAndServe(fmt.Sprintf(":%s", conf.ServerPort), nil)
+
+	ctx, cancel := signal.NotifyContext(
+		context.Background(),
+		syscall.SIGINT, syscall.SIGTERM,
+	)
+
+	defer cancel()
+
+	logger, err := core_logger.NewLogger(core_logger.NewConfigMust())
+
 	if err != nil {
-		log.Fatal(err)
+		fmt.Println("failed to init logger ", err)
+		os.Exit(1)
 	}
 
-	fmt.Println("conf connecting ")
+	defer logger.Close()
 
-	fmt.Println("db connecting ")
-	pool, err := db.Connect(conf)
+	logger.Debug("initialized postgres connection pool")
+	pool, err := core_postgres_pool.NewConnectionPool(
+		ctx,
+		core_postgres_pool.NewConfigMust(),
+	)
 	if err != nil {
-		log.Fatal(err)
+		logger.Fatal("failed to init postgres connection pool ", zap.Error(err))
 	}
-	fmt.Println("db connected")
 
-	userRep := userRep.NewUserRepository(pool)
-	userService := userService.NewUserService(userRep)
-	userTransport := userTransport.NewUserTransport(userService)
-	authRep := authRep.NewAuthRepository(pool)
-	authService := authService.NewAuthService(userRep, authRep, conf.JWTSecret)
-	authTransport := authTransport.NewAuthTransport(authService)
+	defer pool.Close()
 
-	fmt.Printf("server started on port: %s\n", conf.ServerPort)
+	logger.Debug("initializing feature", zap.String("feature", "users"))
 
-	http.HandleFunc("POST /user", userTransport.Create)
+	usersRepository := users_postgres_repository.NewUsersRepository(pool)
+	usersService := users_service.NewUserService(usersRepository)
+	usersTransportHTTP := users_transport_http.NewUsersHTTPHandler(usersService)
 
-	http.HandleFunc("GET /user/{id}", userTransport.GetByID)
+	logger.Debug("initializing HTTP server", zap.String("feature", "users"))
 
-	http.HandleFunc("DELETE /user/{id}", userTransport.DeleteByID)
+	httpServer := core_http_server.NewHTTPServer(
+		core_http_server.NewConfigMust(),
+		logger,
+		core_http_middleware.RequestID(),
+		core_http_middleware.Logger(logger),
+		core_http_middleware.Panic(),
+		core_http_middleware.Trace(),
+	)
 
-	http.HandleFunc("PATCH /user/{id}", userTransport.Update)
+	apiVersionRouter := core_http_server.NewAPIVersionRouter(core_http_server.ApiVersion1)
+	apiVersionRouter.RegisterRoutes(usersTransportHTTP.Routes()...)
+	httpServer.RegisterAPIRouters(apiVersionRouter)
 
-	http.HandleFunc("PATCH /user/{id}/password", userTransport.ChangePassword)
-
-	// auth
-	http.HandleFunc("POST /auth/login", authTransport.Login)
-	http.HandleFunc("POST /auth/refresh", authTransport.Refresh)
-	http.HandleFunc("POST /auth/logout", authTransport.Logout)
-
-	http.ListenAndServe(fmt.Sprintf(":%s", conf.ServerPort), nil)
-
+	if err := httpServer.Run(ctx); err != nil {
+		logger.Error("http server run error", zap.Error(err))
+	}
 }
