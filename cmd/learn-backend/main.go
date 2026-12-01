@@ -8,12 +8,13 @@ import (
 	"syscall"
 
 	core_logger "github.com/BohdanNikolaychuk/backend-learn/internal/core/logger"
+	core_password "github.com/BohdanNikolaychuk/backend-learn/internal/core/password"
 	core_postgres_pool "github.com/BohdanNikolaychuk/backend-learn/internal/core/repository/postgres/pool"
 	core_http_middleware "github.com/BohdanNikolaychuk/backend-learn/internal/core/transport/http/middleware"
 	core_http_server "github.com/BohdanNikolaychuk/backend-learn/internal/core/transport/http/server"
-	users_postgres_repository "github.com/BohdanNikolaychuk/backend-learn/internal/features/users/repository/postgres"
-	users_service "github.com/BohdanNikolaychuk/backend-learn/internal/features/users/service"
-	users_transport_http "github.com/BohdanNikolaychuk/backend-learn/internal/features/users/transport/http"
+	auth_postgres_repository "github.com/BohdanNikolaychuk/backend-learn/internal/features/auth/repository/postgres"
+	auth_service "github.com/BohdanNikolaychuk/backend-learn/internal/features/auth/service"
+	auth_transport_http "github.com/BohdanNikolaychuk/backend-learn/internal/features/auth/transport/http"
 	"go.uber.org/zap"
 )
 
@@ -85,13 +86,15 @@ func main() {
 
 	defer pool.Close()
 
-	logger.Debug("initializing feature", zap.String("feature", "users"))
+	logger.Debug("initializing feature", zap.String("feature", "auth"))
 
-	usersRepository := users_postgres_repository.NewUsersRepository(pool)
-	usersService := users_service.NewUserService(usersRepository)
-	usersTransportHTTP := users_transport_http.NewUsersHTTPHandler(usersService)
+	authRepository := auth_postgres_repository.NewAuthRepository(pool)
+	hasher := core_password.NewHasher(core_password.NewConfigMust())
+	authService := auth_service.NewAuthService(authRepository, hasher)
 
-	logger.Debug("initializing HTTP server", zap.String("feature", "users"))
+	authTransportHTTP := auth_transport_http.NewAuthHTTPHandler(authService)
+
+	logger.Debug("initializing HTTP server")
 
 	httpServer := core_http_server.NewHTTPServer(
 		core_http_server.NewConfigMust(),
@@ -103,9 +106,9 @@ func main() {
 	)
 
 	apiVersionRouter := core_http_server.NewAPIVersionRouter(core_http_server.ApiVersion1)
-	apiVersionRouter.RegisterRoutes(usersTransportHTTP.Routes()...)
-	httpServer.RegisterAPIRouters(apiVersionRouter)
+	apiVersionRouter.RegisterRoutes(authTransportHTTP.Routes()...)
 
+	httpServer.RegisterAPIRouters(apiVersionRouter)
 	if err := httpServer.Run(ctx); err != nil {
 		logger.Error("http server run error", zap.Error(err))
 	}

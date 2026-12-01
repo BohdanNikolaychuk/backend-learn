@@ -1,4 +1,4 @@
-package users_service
+package auth_service
 
 import (
 	"context"
@@ -7,15 +7,18 @@ import (
 	"github.com/BohdanNikolaychuk/backend-learn/internal/core/domain"
 )
 
-func (s *UserService) CreateUser(
+func (s *AuthService) RegisterUser(
 	ctx context.Context,
 	user domain.User,
 ) (domain.User, error) {
-	if err := user.Validate(); err != nil {
-		return domain.User{}, fmt.Errorf("validate user domain: %w", err)
+	hashed, err := s.hasher.Hash(user.Password)
+	if err != nil {
+		return domain.User{}, fmt.Errorf("hash password: %w", err)
 	}
+	user.Password = hashed
 
-	user, err := s.userRepository.CreateUser(ctx, user)
+	user, err = s.authRepository.RegisterUser(ctx, user)
+
 	if err != nil {
 		return domain.User{}, fmt.Errorf("create user: %w", err)
 	}

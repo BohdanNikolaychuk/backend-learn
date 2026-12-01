@@ -3,6 +3,7 @@ package domain
 import (
 	"fmt"
 	"net/mail"
+	"strings"
 	"time"
 
 	core_errors "github.com/BohdanNikolaychuk/backend-learn/internal/core/errors"
@@ -12,7 +13,7 @@ type User struct {
 	ID        string     `json:"id"`
 	Version   int        `json:"version"`
 	Email     string     `json:"email"`
-	Password  string     `json:"password"`
+	Password  string     `json:"-"`
 	FullName  string     `json:"full_name"`
 	CreatedAt time.Time  `json:"created_at"`
 	UpdatedAt time.Time  `json:"updated_at"`
@@ -40,8 +41,9 @@ func NewUser(
 	}
 }
 
-func NewUserUninitialized(email string, password string, fullName string) User {
-	return NewUser(
+func NewUserUninitialized(email string, password string, fullName string) (User, error) {
+
+	user := NewUser(
 		UninitializedID,
 		UninitializedVersion,
 		email,
@@ -51,6 +53,19 @@ func NewUserUninitialized(email string, password string, fullName string) User {
 		time.Time{},
 		nil,
 	)
+
+	user.Normalize()
+
+	if err := user.Validate(); err != nil {
+		return User{}, err
+	}
+
+	return user, nil
+}
+
+func (u *User) Normalize() {
+	u.Email = strings.ToLower(strings.TrimSpace(u.Email))
+	u.FullName = strings.TrimSpace(u.FullName)
 }
 
 func (u *User) Validate() error {

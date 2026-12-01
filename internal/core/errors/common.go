@@ -6,4 +6,5 @@ var (
 	ErrNotFound        = errors.New("not found")
 	ErrInvalidArgument = errors.New("invalid argument")
 	ErrConflict        = errors.New("conflict")
+	ErrAlreadyExists   = errors.New("already exists")
 )
