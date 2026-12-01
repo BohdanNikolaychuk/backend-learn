@@ -1,5 +1,6 @@
 include .env
 export
+PROJECT_ROOT := $(shell pwd)
 
 env-up:
 	docker compose up -d learn-postgres
@@ -7,10 +8,16 @@ env-up:
 env-down:
 	docker compose down learn-postgres
 
+env-port-forward:
+	docker compose up -d learn-postgres-port-forwarder
+
+port-forward-stop:
+	docker compose stop learn-postgres-port-forwarder
+
 env-cleanup:
 	@read -p "Clear all volume files? Danger of data loss. [y/N]: " ans; \
 	if [ "$$ans" = "y" ]; then \
-		docker compose down learn-postgres && \
+		docker compose down learn-postgres learn-postgres-port-forwarder && \
 		rm -rf out/pgdata && \
 		echo "Volume files cleared"; \
 	else \
@@ -36,4 +43,7 @@ migrate-down:
 
 
 project-start:
-	@go run cmd/learn-backend/main.go
+	@export LOGGER_FOLDER=${PROJECT_ROOT}/out/logs && \
+	export POSTGRES_HOST=localhost && \
+	go mod tidy && \
+	go run cmd/learn-backend/main.go
