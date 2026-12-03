@@ -7,24 +7,57 @@ import (
 )
 
 type AuthService struct {
-	authRepository AuthRepository
-	hasher         PasswordHasher
+	userRepository    UserRepository
+	hasher            PasswordHasher
+	accessIssuer      AccessIssuer
+	refreshIssuer     RefreshIssuer
+	refreshRepository RefreshTokenRepository
+}
+
+type AccessIssuer interface {
+	IssueAccess(userID string) (string, error)
+}
+
+type RefreshIssuer interface {
+	IssueRefresh() (string, domain.RefreshToken, error)
+}
+
+type RefreshTokenRepository interface {
+	StoreRefreshToken(
+		ctx context.Context,
+		token domain.RefreshToken,
+	) (domain.RefreshToken, error)
 }
 
 type PasswordHasher interface {
 	Hash(plain string) (string, error)
+	Compare(hash, plain string) error
 }
 
-type AuthRepository interface {
-	RegisterUser(
+type UserRepository interface {
+	CreateUser(
 		ctx context.Context,
 		user domain.User,
 	) (domain.User, error)
+
+	FindByEmail(
+		ctx context.Context,
+		email string,
+	) (domain.User, error)
 }
 
-func NewAuthService(authRepository AuthRepository, hasher PasswordHasher) *AuthService {
+func NewAuthService(
+	userRepository UserRepository,
+	hasher PasswordHasher,
+	accessIssuer AccessIssuer,
+	refreshIssuer RefreshIssuer,
+	refreshRepository RefreshTokenRepository,
+) *AuthService {
 	return &AuthService{
-		authRepository: authRepository,
-		hasher:         hasher,
+		userRepository:    userRepository,
+		hasher:            hasher,
+		accessIssuer:      accessIssuer,
+		refreshIssuer:     refreshIssuer,
+		refreshRepository: refreshRepository,
 	}
 }

@@ -7,14 +7,17 @@ import (
 	"os/signal"
 	"syscall"
 
+	core_jwt "github.com/BohdanNikolaychuk/backend-learn/internal/core/jwt"
 	core_logger "github.com/BohdanNikolaychuk/backend-learn/internal/core/logger"
 	core_password "github.com/BohdanNikolaychuk/backend-learn/internal/core/password"
 	core_postgres_pool "github.com/BohdanNikolaychuk/backend-learn/internal/core/repository/postgres/pool"
+	core_token "github.com/BohdanNikolaychuk/backend-learn/internal/core/token"
 	core_http_middleware "github.com/BohdanNikolaychuk/backend-learn/internal/core/transport/http/middleware"
 	core_http_server "github.com/BohdanNikolaychuk/backend-learn/internal/core/transport/http/server"
 	auth_postgres_repository "github.com/BohdanNikolaychuk/backend-learn/internal/features/auth/repository/postgres"
 	auth_service "github.com/BohdanNikolaychuk/backend-learn/internal/features/auth/service"
 	auth_transport_http "github.com/BohdanNikolaychuk/backend-learn/internal/features/auth/transport/http"
+	users_postgres_repository "github.com/BohdanNikolaychuk/backend-learn/internal/features/users/repository/postgres"
 	"go.uber.org/zap"
 )
 
@@ -88,9 +91,12 @@ func main() {
 
 	logger.Debug("initializing feature", zap.String("feature", "auth"))
 
+	usersRepository := users_postgres_repository.NewUsersRepository(pool)
 	authRepository := auth_postgres_repository.NewAuthRepository(pool)
 	hasher := core_password.NewHasher(core_password.NewConfigMust())
-	authService := auth_service.NewAuthService(authRepository, hasher)
+	accessIssuer := core_jwt.NewIssuer(core_jwt.NewConfigMust())
+	refreshIssuer := core_token.NewIssuer(core_token.NewConfigMust())
+	authService := auth_service.NewAuthService(usersRepository, hasher, accessIssuer, refreshIssuer, authRepository)
 
 	authTransportHTTP := auth_transport_http.NewAuthHTTPHandler(authService)
 

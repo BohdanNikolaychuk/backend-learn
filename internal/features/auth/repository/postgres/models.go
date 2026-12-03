@@ -4,13 +4,10 @@ import (
 	"time"
 )
 
-type UserModel struct {
+type RefreshTokenModel struct {
 	ID        string
-	Version   int
-	Email     string
-	Password  string
-	FullName  string
+	UserID    string
+	TokenHash string
+	ExpiresAt time.Time
 	CreatedAt time.Time
-	UpdatedAt time.Time
-	DeletedAt *time.Time
 }

@@ -63,8 +63,12 @@ func NewUserUninitialized(email string, password string, fullName string) (User,
 	return user, nil
 }
 
+func NormalizeEmail(email string) string {
+	return strings.ToLower(strings.TrimSpace(email))
+}
+
 func (u *User) Normalize() {
-	u.Email = strings.ToLower(strings.TrimSpace(u.Email))
+	u.Email = NormalizeEmail(u.Email)
 	u.FullName = strings.TrimSpace(u.FullName)
 }
 

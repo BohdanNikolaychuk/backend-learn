@@ -17,7 +17,7 @@ func (s *AuthService) RegisterUser(
 	}
 	user.Password = hashed
 
-	user, err = s.authRepository.RegisterUser(ctx, user)
+	user, err = s.userRepository.CreateUser(ctx, user)
 
 	if err != nil {
 		return domain.User{}, fmt.Errorf("create user: %w", err)

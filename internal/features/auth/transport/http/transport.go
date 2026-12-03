@@ -17,6 +17,12 @@ type AuthService interface {
 		ctx context.Context,
 		user domain.User,
 	) (domain.User, error)
+
+	LoginUser(
+		ctx context.Context,
+		email string,
+		password string,
+	) (domain.Tokens, error)
 }
 
 func NewAuthHTTPHandler(authService AuthService) *AuthHTTPHandler {
@@ -29,6 +35,11 @@ func (h *AuthHTTPHandler) Routes() []core_http_server.Route {
 			Method:  http.MethodPost,
 			Path:    "/auth/register",
 			Handler: h.RegisterUser,
+		},
+		{
+			Method:  http.MethodPost,
+			Path:    "/auth/login",
+			Handler: h.LoginUser,
 		},
 	}
 }

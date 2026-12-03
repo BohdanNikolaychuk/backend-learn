@@ -1,4 +1,4 @@
-package auth_postgres_repository
+package users_postgres_repository
 
 import (
 	"context"
@@ -8,11 +8,10 @@ import (
 	core_postgres "github.com/BohdanNikolaychuk/backend-learn/internal/core/repository/postgres"
 )
 
-func (r *AuthRepository) RegisterUser(
+func (r *UsersRepository) CreateUser(
 	ctx context.Context,
 	user domain.User,
 ) (domain.User, error) {
-
 	ctx, cancel := context.WithTimeout(ctx, r.pool.OpTimeout())
 
 	defer cancel()
@@ -34,10 +33,10 @@ func (r *AuthRepository) RegisterUser(
 		&userModel.UpdatedAt,
 		&userModel.DeletedAt,
 	); err != nil {
-		return domain.User{}, fmt.Errorf("register user: %w", core_postgres.MapError(err))
+		return domain.User{}, fmt.Errorf("create user: %w", core_postgres.MapError(err))
 	}
 
-	userDomain := domain.NewUser(
+	return domain.NewUser(
 		userModel.ID,
 		userModel.Version,
 		userModel.Email,
@@ -46,7 +45,5 @@ func (r *AuthRepository) RegisterUser(
 		userModel.CreatedAt,
 		userModel.UpdatedAt,
 		userModel.DeletedAt,
-	)
-	return userDomain, nil
-
+	), nil
 }
