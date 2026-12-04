@@ -107,8 +107,10 @@ func main() {
 		logger,
 		core_http_middleware.RequestID(),
 		core_http_middleware.Logger(logger),
+		core_http_middleware.RateLimit(5, 10),
 		core_http_middleware.Panic(),
 		core_http_middleware.Trace(),
+		core_http_middleware.MaxBytes(1<<20),
 	)
 
 	apiVersionRouter := core_http_server.NewAPIVersionRouter(core_http_server.ApiVersion1)
