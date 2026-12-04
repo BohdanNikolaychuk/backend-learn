@@ -32,6 +32,7 @@ type RefreshTokenRepository interface {
 type PasswordHasher interface {
 	Hash(plain string) (string, error)
 	Compare(hash, plain string) error
+	DummyCompare(plain string) error
 }
 
 type UserRepository interface {

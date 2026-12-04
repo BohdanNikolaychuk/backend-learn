@@ -19,6 +19,9 @@ func (s *AuthService) LoginUser(
 	user, err := s.userRepository.FindByEmail(ctx, email)
 	if err != nil {
 		if errors.Is(err, core_errors.ErrNotFound) {
+			// Constant-time: spend the same bcrypt time as a real Compare so a
+			// missing email is indistinguishable from a wrong password by timing.
+			_ = s.hasher.DummyCompare(password)
 			return domain.Tokens{}, fmt.Errorf("login: %w", core_errors.ErrInvalidCredentials)
 		}
 		return domain.Tokens{}, fmt.Errorf("login: find user by email: %w", err)

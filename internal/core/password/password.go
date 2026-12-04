@@ -8,11 +8,13 @@ import (
 )
 
 type Hasher struct {
-	cost int
+	cost      int
+	dummyHash string
 }
 
 func NewHasher(config Config) Hasher {
-	return Hasher{cost: config.Cost}
+	dummy, _ := bcrypt.GenerateFromPassword([]byte("dummy"), config.Cost)
+	return Hasher{cost: config.Cost, dummyHash: string(dummy)}
 }
 
 func (h Hasher) Hash(plain string) (string, error) {
@@ -30,4 +32,8 @@ func (h Hasher) Hash(plain string) (string, error) {
 
 func (h Hasher) Compare(hash, plain string) error {
 	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(plain))
+}
+
+func (h Hasher) DummyCompare(plain string) error {
+	return bcrypt.CompareHashAndPassword([]byte(h.dummyHash), []byte(plain))
 }

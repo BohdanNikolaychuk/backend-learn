@@ -26,7 +26,7 @@ func (h *HTTPResponseHandler) PanicResponse(p any, msg string) {
 	err := fmt.Errorf("unexpended panic: %v", p)
 	h.log.Error(msg, zap.Error(err))
 
-	h.errorResponse(statusCode, err, msg)
+	h.errorResponse(statusCode, msg)
 }
 
 func (h *HTTPResponseHandler) JSONResponse(
@@ -76,19 +76,17 @@ func (h *HTTPResponseHandler) ErrorResponse(err error, msg string) {
 
 	logFunc(msg, zap.Error(err))
 
-	h.errorResponse(statusCode, err, msg)
+	h.errorResponse(statusCode, msg)
 
 }
 
 func (h *HTTPResponseHandler) errorResponse(
 	statusCode int,
-	err error,
 	msg string,
 ) {
 
 	response := map[string]string{
 		"message": msg,
-		"error":   err.Error(),
 	}
 	h.JSONResponse(response, statusCode)
 }
