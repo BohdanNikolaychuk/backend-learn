@@ -20,6 +20,7 @@ type AccessIssuer interface {
 
 type RefreshIssuer interface {
 	IssueRefresh() (string, domain.RefreshToken, error)
+	Hash(raw string) string
 }
 
 type RefreshTokenRepository interface {
@@ -27,6 +28,16 @@ type RefreshTokenRepository interface {
 		ctx context.Context,
 		token domain.RefreshToken,
 	) (domain.RefreshToken, error)
+
+	FindRefreshToken(
+		ctx context.Context,
+		tokenHash string,
+	) (domain.RefreshToken, error)
+
+	DeleteRefreshToken(
+		ctx context.Context,
+		tokenHash string,
+	) error
 }
 
 type PasswordHasher interface {

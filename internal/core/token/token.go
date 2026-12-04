@@ -29,13 +29,17 @@ func (i Issuer) IssueRefresh() (string, domain.RefreshToken, error) {
 
 	raw := base64.RawURLEncoding.EncodeToString(b)
 
-	sum := sha256.Sum256([]byte(raw))
-	hash := hex.EncodeToString(sum[:])
-
 	token := domain.RefreshToken{
-		TokenHash: hash,
+		TokenHash: i.Hash(raw),
 		ExpiresAt: time.Now().Add(i.ttl),
 	}
 
 	return raw, token, nil
+}
+
+// Hash returns the sha256 hex digest used to store and later look up a refresh
+// token: the client sends the raw value, the server hashes it and matches.
+func (i Issuer) Hash(raw string) string {
+	sum := sha256.Sum256([]byte(raw))
+	return hex.EncodeToString(sum[:])
 }

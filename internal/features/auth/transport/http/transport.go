@@ -23,6 +23,16 @@ type AuthService interface {
 		email string,
 		password string,
 	) (domain.Tokens, error)
+
+	RefreshTokens(
+		ctx context.Context,
+		rawRefresh string,
+	) (domain.Tokens, error)
+
+	Logout(
+		ctx context.Context,
+		rawRefresh string,
+	) error
 }
 
 func NewAuthHTTPHandler(authService AuthService) *AuthHTTPHandler {
@@ -40,6 +50,16 @@ func (h *AuthHTTPHandler) Routes() []core_http_server.Route {
 			Method:  http.MethodPost,
 			Path:    "/auth/login",
 			Handler: h.LoginUser,
+		},
+		{
+			Method:  http.MethodPost,
+			Path:    "/auth/refresh",
+			Handler: h.RefreshToken,
+		},
+		{
+			Method:  http.MethodPost,
+			Path:    "/auth/logout",
+			Handler: h.Logout,
 		},
 	}
 }
